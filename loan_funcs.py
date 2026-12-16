@@ -166,7 +166,7 @@ def get_user_loans(user_id, path: str = PATH) -> tuple[dict | None, None | sq.Er
             ).fetchall()
     except sq.Error as e:
         print(f"[ERROR] {e}")
-        return None, sq.Error()
+        return None, e
 
     loaned = [dict(i) for i in data if i["returned_at"] is None]
     returned = [dict(i) for i in data if i["returned_at"] is not None]

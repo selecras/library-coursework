@@ -283,6 +283,18 @@ def search_users():
     return jsonify(dct), code
 
 
+@app.get("/api/readers/<int:reader_id>/loans")
+@api_librarian_required
+def get_reader_loans(reader_id):
+    loans, error = get_user_loans(reader_id)
+    if error is not None:
+        return jsonify({"success": False, "message": "Ошибка доступа к базе данных"}), 500
+    return jsonify({
+        "success": True,
+        "loaned": loans["loaned"]
+    }), 200
+
+
 @app.route("/registration", methods=["GET", "POST"])
 def registration():
     if request.method == "POST":
