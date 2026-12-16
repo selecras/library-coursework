@@ -174,23 +174,6 @@ def get_user_loans(user_id, path: str = PATH) -> tuple[dict | None, None | sq.Er
     return {"loaned": loaned, "returned": returned}, None
 
 
-def get_users(path: str = PATH) -> tuple[int | None, None | sq.Error]:
-    try:
-        with closing(sq.connect(path)) as conn:
-            conn.row_factory = sq.Row
-            conn.execute("PRAGMA foreign_keys = ON;")
-            data = conn.execute("""
-            SELECT user_id, username
-            FROM users
-            """).fetchall()
-    except sq.Error as e:
-        print(f"[ERROR] {e}")
-        return None, sq.Error()
-
-    if data is None:
-        return
-
-
 if __name__ == "__main__":
     pass
     # return_book(5, 1)

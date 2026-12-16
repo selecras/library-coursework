@@ -199,6 +199,8 @@ def select_records(
                     result = conn.execute(sql, parameters).fetchone()
                 else:
                     result = tuple(conn.execute(sql, parameters).fetchall())
+        if not result:
+            return None, None
         return result, None
     except (sq.OperationalError, sq.InterfaceError, sq.DatabaseError) as e:
         print(f"[ERROR] {e}")

@@ -15,6 +15,7 @@ from datetime import datetime, timezone, timedelta
 import os
 from flask_wtf.csrf import CSRFProtect
 from dotenv import load_dotenv
+import sqlite3 as sq
 
 from book_funcs import get_books, insert_book, insert_phys_book, get_catalog_books
 from user_funcs import (
@@ -24,6 +25,7 @@ from user_funcs import (
     RegisterError,
     LoginError,
     DeletionError,
+    get_users_search,
 )
 from loan_funcs import get_user_loans, validate_date, issue_book, return_book
 
@@ -45,12 +47,41 @@ def load_current_user():
     g.user = get_current_user(session)
 
 
+def api_librarian_required(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        if g.user is None:
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "Для продолжения необходимо войти в аккаунт",
+                    }
+                ),
+                401,
+            )
+
+        if g.user["role"] != "librarian":
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "У вас недостаточно прав для доступа к этой странице",
+                    }
+                ),
+                403,
+            )
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
 def login_required(func):
     @wraps(func)
     def wrapper(*args, **kwargs):
         if g.user is None:
             flash("Для продолжения необходимо войти в аккаунт", "error")
-            return redirect(url_for("login"))
+            return redirect(url_for("index"))
         return func(*args, **kwargs)
 
     return wrapper
@@ -111,10 +142,10 @@ def logout():
 @login_required
 def profile():
     if g.user["role"] == "reader":
-        loaned_books = get_user_loans(g.user["user_id"]) or {
-            "loaned": [],
-            "returned": [],
-        }
+        loaned_books, error = get_user_loans(g.user["user_id"])
+        if error is not None:
+            flash("Внутренняя ошибка", "error")
+            return redirect(url_for("index"))
         now = datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None)
         for book in loaned_books.get("loaned", {}):
             due_at = validate_date(book["due_at"])
@@ -223,6 +254,33 @@ def add_physical_copy_route():
 
     flash("Ошибка добавления экземпляра", category="error")
     return redirect(url_for("librarian_panel"))
+
+
+@app.get("/api/readers")
+@api_librarian_required
+def search_users():
+    mode = request.args.get("mode", "username")
+    input_text = request.args.get("reader_search", "")
+    page = request.args.get("page", 1, type=int)
+
+    users, pages_total, error = get_users_search(page, input_text, mode)
+
+    code = 200
+    if error is not None:
+        if isinstance(error, (ValueError, TypeError)):
+            error = "Ошибка аргументов"
+            code = 400
+        elif isinstance(error, sq.Error):
+            error = "Внутренняя ошибка"
+            code = 500
+        else:
+            error = "Неизвестная ошибка"
+            code = 500
+        dct = {"success": False, "message": error}
+    else:
+        dct = {"success": True, "users": users, "pages_total": pages_total}
+
+    return jsonify(dct), code
 
 
 @app.route("/registration", methods=["GET", "POST"])

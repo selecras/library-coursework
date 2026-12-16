@@ -79,11 +79,11 @@
             <form method="GET" action="{{ url_for('librarian_panel') }}">
                 <div class="id_username_choice">
                     <label>
-                        <input type="radio" name="id_or_username" value="id" checked>
+                        <input type="radio" name="mode" value="id" checked>
                         Поиск по ID
                     </label>
                     <label>
-                        <input type="radio" name="id_or_username" value="username">
+                        <input type="radio" name="mode" value="username">
                         Поиск по юзернейму
                     </label>
                 </div>
@@ -91,7 +91,13 @@
                     Введите ID:
                 </label>
                 <input type="text" id="reader_search" name="reader_search">
-                <button type="submit">Найти</button>
+                <div id="search-results"></div>
+
+                <div id="search-pagination" hidden>
+                    <button type="button" id="prev-page">Назад</button>
+                    <span id="page-info"></span>
+                    <button type="button" id="next-page">Вперёд</button>
+                </div>
             </form>
         </div>
     </div>

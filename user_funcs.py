@@ -1,6 +1,7 @@
 import sqlite3 as sq
 from contextlib import closing
 from enum import Enum, auto
+from math import ceil
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError, InvalidHashError, VerificationError
@@ -119,30 +120,23 @@ def register(
 
     try:
         with closing(sq.connect(path, autocommit=True, timeout=10)) as conn:
-            conn.execute("PRAGMA foreign_keys = ON;")
-            conn.execute("BEGIN IMMEDIATE")
-
             try:
+                conn.execute("PRAGMA foreign_keys = ON;")
+                conn.execute("BEGIN IMMEDIATE")
                 user_id = conn.execute(
                     """
                 INSERT INTO users
                 (username, password_hash, role) VALUES (?, ?, ?)""",
                     (username, password_hash, "reader"),
                 ).lastrowid
-            except sq.IntegrityError:
-                if conn.in_transaction:
-                    conn.execute("ROLLBACK")
-                    return None, RegisterError.USERNAME_TAKEN
-                raise
+                conn.execute("COMMIT")
             except sq.Error:
                 if conn.in_transaction:
                     conn.execute("ROLLBACK")
                 raise
-
-            conn.execute("COMMIT")
+    except sq.IntegrityError:
+        return None, RegisterError.USERNAME_TAKEN
     except sq.Error:
-        if conn.in_transaction:
-            conn.execute("ROLLBACK")
         return None, RegisterError.DATABASE_ERROR
 
     return user_id, None
@@ -230,3 +224,97 @@ def get_current_user(session) -> dict | None:
         "role": user["role"],
         "created_at": user["created_at"],
     }
+
+
+def get_users_search(
+    page: int,
+    input_text: str,
+    mode: str = "username",
+    page_size: int = 5,
+    path: str = PATH,
+) -> tuple[list | None, int, None | sq.Error | ValueError | TypeError]:
+    if mode not in ("username", "id"):
+        return None, 0, ValueError("Unexpected mode")
+
+    if (
+        not isinstance(input_text, str)
+        or not isinstance(page, int)
+        or not isinstance(page_size, int)
+    ):
+        return None, 0, TypeError("Unexpected type")
+
+    if page <= 0 or page_size <= 0:
+        return None, 0, ValueError("Page cannot be less or equal to zero")
+    if page_size > 50:
+        return None, 0, ValueError("Page size cannot be more tham 50")
+
+    if len(input_text) < 1:
+        return [], 0, None
+
+    input_text = (
+        str(input_text).replace("\\", "\\\\").replace("_", "\\_").replace("%", "\\%")
+        + "%"
+    )
+
+    try:
+        with closing(sq.connect(path)) as conn:
+            conn.row_factory = sq.Row
+            if mode == "username":
+                data = conn.execute(
+                    """
+                SELECT user_id, username
+                FROM users
+                WHERE username LIKE ? ESCAPE '\\'
+                    AND deleted_at is NULL
+                    AND role = 'reader'
+                ORDER BY user_id
+                LIMIT ? OFFSET ?
+                """,
+                    (input_text, page_size, (page - 1) * page_size),
+                ).fetchall()
+
+                pages = ceil(
+                    conn.execute(
+                        """
+                SELECT COUNT(*)
+                FROM users
+                WHERE username LIKE ? ESCAPE '\\'
+                    AND deleted_at is NULL
+                    AND role = 'reader'
+                """,
+                        (input_text,),
+                    ).fetchone()[0]
+                    / page_size
+                )
+            else:
+                data = conn.execute(
+                    """
+                SELECT user_id, username
+                FROM users
+                WHERE CAST(user_id AS TEXT) LIKE ? ESCAPE '\\'
+                    AND deleted_at IS NULL
+                    AND role = 'reader'
+                ORDER BY user_id
+                LIMIT ? OFFSET ?
+                """,
+                    (input_text, page_size, (page - 1) * page_size),
+                ).fetchall()
+
+                pages = ceil(
+                    conn.execute(
+                        """
+                SELECT COUNT(*)
+                FROM users
+                WHERE CAST(user_id AS TEXT) LIKE ? ESCAPE '\\'
+                    AND deleted_at is NULL
+                    AND role = 'reader'
+                """,
+                        (input_text,),
+                    ).fetchone()[0]
+                    / page_size
+                )
+    except sq.Error as e:
+        print(f"[ERROR] {e}")
+        return None, 0, e
+
+    return [dict(i) for i in data], pages, None
