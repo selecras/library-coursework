@@ -12,6 +12,12 @@ let currentPage = 1;
 let searchController = null;
 
 
+function formatDate(dateString) {
+    const [year, month, day] = dateString.slice(0, 10).split("-");
+    return `${day}.${month}.${year}`
+}
+
+
 function changeChoice() {
     const choice = document.querySelector(
         'input[name="mode"]:checked'
@@ -23,6 +29,7 @@ function changeChoice() {
         inputLabel.textContent = "Введите юзернейм:";
     }
 }
+
 
 async function searchUsers() {
     const inputTextContent = inputText.value;
@@ -98,7 +105,7 @@ async function renderUsers() {
     nextPageBtn.disabled = currentPage >= pagesTotal;
     prevPageBtn.disabled = currentPage <= 1;
 
-    pageInfo.textContent = `Страница ${currentPage} из ${pagesTotal}`;
+    pageInfo.textContent = `${currentPage} / ${pagesTotal}`;
     const users = data["users"];
 
     if (users.length === 0) {
@@ -137,8 +144,30 @@ async function renderUsers() {
             }
 
             for (const loan of data.loaned) {
+                const dates = document.createElement("div");
+                dates.className = "loan-dates";
+                const loanedAt = document.createElement("span");
+                loanedAt.textContent = `Взята ${formatDate(loan.loaned_at)}`;
+                const dueAt = document.createElement("span");
+                dueAt.textContent = `Сдать до: ${formatDate(loan.due_at)}`;
+                dates.append(loanedAt, dueAt);
+
+                const bookInfo = document.createElement("div");
+                bookInfo.className = "book-info";
+                const bookName = document.createElement("span");
+                bookName.textContent = loan.name;
+                bookName.className = "loan-title";
+                const bookAuthor = document.createElement("span");
+                bookAuthor.textContent = loan.author;
+                bookAuthor.className = "loan-author";
+                bookInfo.append(bookName, bookAuthor)
+
+                const loanId = loan.loan_id;
+                loanId.className = "loan-id";
+
                 const loanItem = document.createElement("div");
-                loanItem.textContent = `№${loan.loan_id} — ${loan.name}, ${loan.author}`;
+                loanItem.className = "loan-row";
+                loanItem.append(loanId, bookInfo, dates)
 
                 content.append(loanItem)
             }
@@ -146,13 +175,24 @@ async function renderUsers() {
         });
 
         details.name = "readers";
+        details.className = "reader-item";
+        content.className = "reader-loans";
 
-        summary.textContent = `${user.user_id} -- ${user.username}`;
+        const username = document.createElement("span");
+        username.className = "reader-username";
+        username.textContent = user.username;
+
+        const readerId = document.createElement("span");
+        readerId.className = "reader-id";
+        readerId.textContent = `ID: ${user.user_id}`;
+
+        summary.append(username, readerId);
 
         details.append(summary, content)
         searchResults.append(details);
     }
 }
+
 
 idUsernameChoices.forEach(function (radio) {
    radio.addEventListener("change", () => {
