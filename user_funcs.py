@@ -49,7 +49,7 @@ def verify_password(hashed: str, password: str) -> bool:
 
 
 def validate_password(password: str) -> bool:
-    upper_alp = "QWERTYUIOPASDFGHJKLZCVBNM"
+    upper_alp = "QWERTYUIOPASDFGHJKLZXCVBNM"
     lower_alp = "qwertyuiopasdfghjklzxcvbnm"
     nums = "0123456789"
     special = "_-.!@#$%^&*()+=[];:,<>"

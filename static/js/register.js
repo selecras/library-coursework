@@ -16,6 +16,7 @@ const regex = /^[a-zA-Z0-9_.\-!@#$%^&*()+=\[\];:,<>]+$/;
 
 
 function validateForm() {
+    registrationError.textContent = "";
     const username = usernameInput.value.trim().toLowerCase();
     const password = passwordInput.value;
     const passwordRepeat = passwordRepeatInput.value;
